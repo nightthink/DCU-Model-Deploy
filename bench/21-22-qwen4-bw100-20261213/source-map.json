@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "model": {
+    "repository": "Qwen/Qwen4-35B-A3B",
+    "revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+    "weight_dtype": "bfloat16",
+    "weight_shards": 33,
+    "tensor_parallel_size": 4,
+    "vision_enabled": true,
+    "native_context_length": 1048576
+  },
+  "platform": {
+    "gpu": "BW100",
+    "architecture": "gfx936",
+    "gpu_count": 4
+  },
+  "standard_load": {
+    "path": "bench/standard_load.py",
+    "repository_commit": "f2915a865869ecdd2177b8e05a3c4e4a36caa3f9",
+    "sha256": "d1dc0a2c98c06a3abaf0400381c3ed833a7a8013b6d71170bf307f03de4af3ca",
+    "cycles": 2,
+    "seed": 7,
+    "model": "Qwen4-35B-A3B"
+  },
+  "lines": {
+    "21": {
+      "legacy_route": "21A",
+      "engine": "vLLM",
+      "engine_version": "0.33.0+dtk2610.torch2130.2612042108.g6d95a5",
+      "image": "harbor.sourcefind.cn:5443/hcu/admin/base/custom@sha256:105f64ba3609ba3638ec7d45d97c95f6a84fdb2b117baf9ca9ee62f076745b9f",
+      "cpus": 8,
+      "memory_gib": 128,
+      "pids_limit": 512,
+      "network_mode": "none",
+      "read_only_rootfs": true,
+      "environment": {
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "HCU_QWEN4_QSA_PREDECODED": "0"
+      },
+      "engram_config": {
+        "cpu_offload": false
+      },
+      "default_chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "measurement": "standard-perf-02",
+      "started_at": "2026-12-13T03:39:23+08:00",
+      "ended_at": "2026-12-13T04:27:14+08:00",
+      "samples": 107,
+      "sample_kinds": {
+        "常态轮": 57,
+        "探针": 48,
+        "全新前缀": 2
+      },
+      "complete_cycles": [
+        1,
+        2
+      ],
+      "self_proof_passed": true
+    },
+    "22": {
+      "legacy_route": "21B",
+      "engine": "SGLang",
+      "engine_version": "0.5.18+dtk2604.torch2110.2609201917.g2b8d2b",
+      "image": "harbor.sourcefind.cn:5443/hcu/admin/base/custom@sha256:35925278f0cbe5e21c9c1bf94d8b39f9272fb5a7d71e985a21d5072fe3e2ed49",
+      "cpus": 32,
+      "memory_gib": 220,
+      "pids_limit": 8192,
+      "network_mode": "host",
+      "ipc_mode": "host",
+      "privileged": true,
+      "read_only_rootfs": false,
+      "server_host": "127.0.0.1",
+      "environment": {
+        "DTYPE": "bfloat16",
+        "TP": "4",
+        "CONTEXT_LENGTH": "1048576",
+        "MEM_FRACTION": "0.78",
+        "Q4_LM_ONLY": "0"
+      },
+      "default_chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "reference_repository": "https://github.com/codingmiao/qwen4-35ba3b-sglang-k100ai",
+      "reference_commit": "3b166a9286a654a4ecf47323dbc625a5c8ad52c9",
+      "measurement": "standard-perf-03",
+      "started_at": "2026-12-13T04:33:38+08:00",
+      "ended_at": "2026-12-13T05:04:26+08:00",
+      "samples": 107,
+      "sample_kinds": {
+        "常态轮": 57,
+        "探针": 48,
+        "全新前缀": 2
+      },
+      "complete_cycles": [
+        1,
+        2
+      ],
+      "self_proof_passed": true
+    }
+  },
+  "data_files": {
+    "21/report.md": "f75da49fe6f2f1832724fafc298a962b30491c7bb9ef6daa1d20c826f0781eee",
+    "21/rounds.jsonl": "6550d89a667fd220844528cab699805bdac8448da6e8dd649a0c3b418cd0b47e",
+    "22/report.md": "42ab12fbf46a9776ee6e36dfbbbc203b0fde3c728902eee306e204c2d9d97f1d",
+    "22/rounds.jsonl": "63168fb5d189bd2419d38c437ce1ccb6802c091e1db6242c63ef7931f908472b"
+  },
+  "publication": {
+    "kind": "configuration-documentation-and-measurements",
+    "startup_package_provided": false,
+    "new_gpu_run": false,
+    "a3_final_assurance_passed": false
+  }
+}
