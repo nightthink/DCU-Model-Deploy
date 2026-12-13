@@ -1,0 +1,73 @@
+diff --git a/qwen4-port/tests/hc_norm_gate_test.py b/qwen4-port/tests/hc_norm_gate_test.py
+--- a/qwen4-port/tests/hc_norm_gate_test.py
++++ b/qwen4-port/tests/hc_norm_gate_test.py
+@@ -1,3 +1,4 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
++# DCU-Model-Deploy修改：仅修正HC自检比较对象，保留原阈值与40个生产文件。
+ """归一化 + 门控内核（hc_mix_triton.py 末尾，hyperconnection.py 里接线）的自检：结果对、接得上、图里一样。
+@@ -171,12 +172,14 @@ def main():
+     check(a._next[0] is None and pend is not None and pend[2] is y1 and pend[3] is None, "还不知道下一个块是谁时 combine 只做相加，留下 (…, 输出, None, None)")
+     h2, res2 = b.mix(y1)
+     check(a._next[0] is b and hcm._pending_norm is None and res2[1] is not None, "下一个 mix（b）认下自己：这次它自己算归一化和门控，a 记住了下一个是 b")
+-    n_b, g_b = ref_norm_gate(y1, b.hc_norm.weight, b.block_inject_weight.weight, hc)
+-    check(torch.equal(res2[1], n_b) and (res2[2] - g_b).abs().max().item() <= TOL_GATE, "b 自己算的归一化逐位等于参考、门控对得上")
++    n_b_ref, g_b_ref = ref_norm_gate(y1, b.hc_norm.weight, b.block_inject_weight.weight, hc)
++    # 跨实现按既有数值阈值对拍；认领和复用的逐位比较必须对实际内核结果，不能误用 fp32 参考。
++    n_b, g_b = res2[1].clone(), res2[2].clone()
++    check((n_b.float() - n_b_ref.float()).abs().max().item() <= TOL_ABS and (g_b - g_b_ref).abs().max().item() <= TOL_GATE, "b 自己算的归一化、门控在原数值阈值内对参考")
+     y1b = a.combine(blk(h1, 0), res1)
+     pend = hcm._pending_norm
+     check(pend is not None and pend[1] is b and torch.equal(pend[2], y1), "认领之后的 combine：一个内核，用 b 的权重把归一化和门控一起算了")
+-    check(torch.equal(pend[3], n_b) and (pend[4] - g_b).abs().max().item() <= TOL_GATE, "留下的归一化和 b 自己算的逐位相同、门控相同")
++    check(torch.equal(pend[3], n_b) and torch.equal(pend[4], g_b), "留下的归一化和 b 自己算的逐位相同、门控相同")
+     h2b, res2b = b.mix(y1b)
+     check(hcm._pending_norm is None and res2b[1] is pend[3] and res2b[2] is pend[4] and torch.equal(h2b, h2), "b.mix 认出是同一个对象、而且 a 认的就是自己：直接用，mix 的输出和它自己算时逐位相同")
+     # 对象不一样（PLE 那种 combine 之后又生成了新张量）：b 自己算，结果逐位相同
+diff --git a/qwen4-port/dcu/start_qwen4.sh b/qwen4-port/dcu/start_qwen4.sh
+--- a/qwen4-port/dcu/start_qwen4.sh
++++ b/qwen4-port/dcu/start_qwen4.sh
+@@ -1,3 +1,4 @@
+ #!/usr/bin/env bash
++# DCU-Model-Deploy修改：增加HOST绑定与--foreground模式，保留原参数构造及默认后台模式。
+ # 容器内跑：起 Qwen4-35B-A3B 服务。前提：镜像对得上，并且已经 python3 port.py apply（本脚本会先查）。
+ # 默认值就是在 4 张 K100_AI 上用真权重实测过的那一套：TP=4、多模态、上下文 262144（256k，实际使用要用的长度）。
+@@ -40,6 +41,7 @@
+ MODEL_PATH="${MODEL_PATH:-}"
+ TP="${TP:-4}"
+ PORT="${PORT:-30400}"
++HOST="${HOST:-0.0.0.0}"
+ CONTEXT_LENGTH="${CONTEXT_LENGTH:-262144}"
+ MEM_FRACTION="${MEM_FRACTION-0.72}"
+ MAX_RUNNING="${MAX_RUNNING:-16}"
+@@ -67,7 +69,9 @@
+ DRY_RUN=0
++FOREGROUND=0
+ for a in "$@"; do
+   case "$a" in
+     --dry-run) DRY_RUN=1 ;;
+-    *) echo "不认识的参数: $a（只支持 --dry-run）" >&2; exit 2 ;;
++    --foreground) FOREGROUND=1 ;;
++    *) echo "不认识的参数: $a（只支持 --dry-run / --foreground）" >&2; exit 2 ;;
+   esac
+ done
+@@ -113,7 +117,7 @@
+ ARGS=(
+   --model-path "$MODEL_PATH"
+   --tp "$TP"
+-  --host 0.0.0.0 --port "$PORT"
++  --host "$HOST" --port "$PORT"
+   --dtype "$DTYPE"
+   --context-length "$CONTEXT_LENGTH"
+   --mem-fraction-static "$MEM_FRACTION"
+@@ -193,6 +197,10 @@
+   exit 0
+ fi
+ 
++if [ "$FOREGROUND" = "1" ]; then
++  exec "$PYTHON_BIN" -m sglang.launch_server "${ARGS[@]}"
++fi
++
+ nohup "$PYTHON_BIN" -m sglang.launch_server "${ARGS[@]}" > "$LOG" 2>&1 &
+ SERVER_PID=$!
+ echo "服务进程 $SERVER_PID，等它加载权重（最长 $LOAD_TIMEOUT 秒）……"
